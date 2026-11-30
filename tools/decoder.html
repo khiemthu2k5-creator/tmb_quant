@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QM5H — Binary Decoder Lab v1.0</title>
+<style>
+:root {
+  --bg:       #0d1117;
+  --surf:     #161b22;
+  --surf2:    #21262d;
+  --border:   #30363d;
+  --text:     #e6edf3;
+  --muted:    #8b949e;
+  --accent:   #58a6ff;
+  --green:    #3fb950;
+  --yellow:   #d29922;
+  --red:      #f85149;
+  --purple:   #bc8cff;
+  --orange:   #d2993f;
+  --cyan:     #39c5cf;
+  --mono:     'JetBrains Mono','Fira Code','Cascadia Code','Consolas',monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; min-height: 100vh; }
+
+header {
+  background: linear-gradient(135deg, #161b22 0%, #0d1117 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 20px 32px;
+  display: flex; align-items: center; gap: 16px;
+}
+.logo { font-size: 1.6rem; font-weight: 800; letter-spacing: -1px; }
+.logo span { color: var(--accent); }
+.subtitle { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+.badge {
+  background: var(--surf2); border: 1px solid var(--border);
+  border-radius: 20px; padding: 3px 10px; font-size: 0.75rem;
+  color: var(--muted); margin-left: auto;
+}
+
+.tabs {
+  display: flex; gap: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surf);
+  padding: 0 32px;
+}
+.tab {
+  padding: 12px 20px; cursor: pointer; font-size: 0.9rem;
+  color: var(--muted); border-bottom: 2px solid transparent;
+  transition: all 0.2s; user-select: none;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 24px 32px; }
+
+/* Drop Zone */
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: 12px;
+  padding: 40px; text-align: center; cursor: pointer;
+  transition: all 0.2s; background: var(--surf);
+  margin-bottom: 24px;
+}
+.drop-zone:hover, .drop-zone.drag { border-color: var(--accent); background: #161b2288; }
+.drop-zone .icon { font-size: 2.5rem; margin-bottom: 12px; }
+.drop-zone h3 { color: var(--text); margin-bottom: 6px; }
+.drop-zone p { color: var(--muted); font-size: 0.85rem; }
+.drop-zone input[type=file] { display: none; }
+
+/* Cards */
+.card {
+  background: var(--surf); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden; margin-bottom: 20px;
+}
+.card-header {
+  background: var(--surf2); padding: 10px 16px;
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--border); font-size: 0.85rem;
+}
+.card-header .dot { width: 8px; height: 8px; border-radius: 50%; }
+.card-body { padding: 16px; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+th { text-align: left; padding: 8px 12px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.5px; }
+td { padding: 8px 12px; border-bottom: 1px solid #21262d; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--surf2); }
+
+.mono { font-family: var(--mono); font-size: 0.8rem; }
+.val { color: var(--green); font-family: var(--mono); font-weight: 600; }
+.hex { color: var(--purple); font-family: var(--mono); }
+.bits-display { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 1px; }
+.bit-1 { color: var(--accent); }
+.bit-0 { color: var(--muted); }
+
+/* Section headers inside tables */
+.section-row td { background: var(--surf2) !important; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; padding: 5px 12px; }
+
+/* Gate bitmask */
+.gate-grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px 0; }
+.gate-bit {
+  width: 32px; height: 32px; border-radius: 6px; display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 0.6rem; cursor: default;
+  border: 1px solid var(--border); transition: all 0.2s;
+}
+.gate-bit.on { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; }
+.gate-bit.off { background: var(--surf2); color: var(--muted); }
+.gate-bit.named { font-size: 0.55rem; }
+.gate-legend { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+.gate-legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: var(--muted); }
+.gate-legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+/* Disassembly */
+.disasm { font-family: var(--mono); font-size: 0.82rem; line-height: 1.8; }
+.disasm .addr { color: var(--muted); display: inline-block; min-width: 56px; }
+.disasm .op { color: var(--cyan); display: inline-block; min-width: 150px; }
+.disasm .operand { color: var(--yellow); }
+.disasm .comment { color: var(--muted); font-style: italic; }
+.disasm .emit { color: var(--green); font-weight: 700; }
+.disasm .halt { color: var(--red); }
+.disasm .jmp { color: var(--orange); }
+
+/* VM simulator */
+.vm-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 16px 0; }
+.vm-input label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
+.vm-input input {
+  width: 100%; background: var(--surf2); border: 1px solid var(--border);
+  color: var(--text); padding: 7px 10px; border-radius: 6px;
+  font-family: var(--mono); font-size: 0.85rem;
+}
+.vm-input input:focus { outline: none; border-color: var(--accent); }
+.btn {
+  background: var(--accent); color: #000; border: none; padding: 9px 20px;
+  border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.85rem;
+  transition: opacity 0.2s;
+}
+.btn:hover { opacity: 0.85; }
+.btn.secondary { background: var(--surf2); color: var(--text); border: 1px solid var(--border); }
+
+.intent-badge {
+  display: inline-block; padding: 4px 14px; border-radius: 20px;
+  font-weight: 800; font-size: 1.1rem; letter-spacing: 1px;
+}
+.intent-LONG    { background: #1a4d2a; color: var(--green); border: 1px solid var(--green); }
+.intent-SHORT   { background: #4d1a1a; color: var(--red); border: 1px solid var(--red); }
+.intent-FLAT    { background: var(--surf2); color: var(--muted); border: 1px solid var(--border); }
+.intent-ENGINE  { font-size: 0.75rem; color: var(--muted); margin-left: 8px; }
+
+.trace-line { font-family: var(--mono); font-size: 0.75rem; line-height: 1.6; }
+.trace-line .pc  { color: var(--muted); display: inline-block; min-width: 60px; }
+.trace-line .op  { color: var(--cyan); }
+.trace-line .res { color: var(--green); }
+
+/* CRC badge */
+.crc-ok  { background: #1a4d2a; color: var(--green); border: 1px solid #2a7a40; border-radius: 6px; padding: 2px 10px; font-size: 0.75rem; font-family: var(--mono); }
+.crc-err { background: #4d1a1a; color: var(--red); border: 1px solid #7a2a2a; border-radius: 6px; padding: 2px 10px; font-size: 0.75rem; font-family: var(--mono); }
+
+.param-group { color: var(--accent); font-size: 0.75rem; }
+.hidden { display: none; }
+
+/* IEEE754 mini display */
+.ieee-row { display: flex; gap: 2px; align-items: center; font-family: var(--mono); font-size: 0.65rem; }
+.ieee-sign { color: var(--red); }
+.ieee-exp  { color: var(--yellow); }
+.ieee-mant { color: var(--green); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">⚡ <span>QM5H</span> Binary Decoder Lab</div>
+    <div class="subtitle">Interactive decoder for <code>.bin</code> preset frames and <code>.qbc</code> bytecode — no install, runs in your browser</div>
+  </div>
+  <div class="badge">v1.0 · MIT</div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('preset')">🗂 Preset Decoder (.bin)</div>
+  <div class="tab" onclick="switchTab('qbc')">⚙️ Rule Disassembler (.qbc)</div>
+  <div class="tab" onclick="switchTab('vm')">🤖 VM Simulator</div>
+</div>
+
+<!-- ═══════════════════════════ PRESET TAB ═══════════════════════════ -->
+<div id="tab-preset" class="container">
+  <div class="drop-zone" id="dropPreset" onclick="document.getElementById('filePreset').click()" ondragover="onDrag(event,'dropPreset')" ondragleave="offDrag('dropPreset')" ondrop="onDropPreset(event)">
+    <input type="file" id="filePreset" accept=".bin" onchange="loadPreset(this.files[0])">
+    <div class="icon">📦</div>
+    <h3>Drop your <code>.bin</code> preset file here</h3>
+    <p>128-byte QM5H binary frame · IEEE-754 Little-Endian · CRC32 validated</p>
+    <br>
+    <button class="btn secondary" onclick="event.stopPropagation(); loadSamplePreset()">Load sample preset</button>
+  </div>
+
+  <div id="presetResult" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <div class="dot" style="background:var(--green)"></div>
+        <span>Frame Header</span>
+        <span id="crcBadge" style="margin-left:auto"></span>
+      </div>
+      <div class="card-body">
+        <table>
+          <tr><th>Field</th><th>Value</th><th>Hex</th><th>Bits</th></tr>
+          <tbody id="headerRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="dot" style="background:var(--accent)"></div>
+        <span>Decoded Parameters (19 × float32)</span>
+      </div>
+      <div class="card-body">
+        <table>
+          <tr><th>Parameter</th><th>Group</th><th>Value</th><th>Hex (LE)</th><th>IEEE-754 Bits [s|exp|mantissa]</th></tr>
+          <tbody id="paramRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="dot" style="background:var(--purple)"></div>
+        <span>Control Fields</span>
+      </div>
+      <div class="card-body">
+        <table><tr><th>Field</th><th>Value</th><th>Hex</th></tr>
+        <tbody id="ctrlRows"></tbody></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="dot" style="background:var(--yellow)"></div>
+        <span>Gate Register — 64-bit Bitmask</span>
+      </div>
+      <div class="card-body">
+        <div id="gateGrid" class="gate-grid"></div>
+        <div id="gateLegend" class="gate-legend"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ QBC TAB ═══════════════════════════ -->
+<div id="tab-qbc" class="container hidden">
+  <div class="drop-zone" id="dropQbc" onclick="document.getElementById('fileQbc').click()" ondragover="onDrag(event,'dropQbc')" ondragleave="offDrag('dropQbc')" ondrop="onDropQbc(event)">
+    <input type="file" id="fileQbc" accept=".qbc" onchange="loadQbc(this.files[0])">
+    <div class="icon">📜</div>
+    <h3>Drop your <code>.qbc</code> rule program here</h3>
+    <p>QBC1 stack bytecode · CRC16-CCITT validated · DAG control flow</p>
+    <br>
+    <button class="btn secondary" onclick="event.stopPropagation(); loadSampleQbc()">Load sample rule program</button>
+  </div>
+
+  <div id="qbcResult" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <div class="dot" style="background:var(--green)"></div>
+        <span>QBC1 Header</span>
+        <span id="qbcCrcBadge" style="margin-left:auto"></span>
+      </div>
+      <div class="card-body">
+        <table><tr><th>Field</th><th>Value</th><th>Hex</th></tr>
+        <tbody id="qbcHeaderRows"></tbody></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="dot" style="background:var(--cyan)"></div>
+        <span>Disassembly</span>
+      </div>
+      <div class="card-body">
+        <div id="disasmOutput" class="disasm"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ VM TAB ═══════════════════════════ -->
+<div id="tab-vm" class="container hidden">
+  <div class="card">
+    <div class="card-header">
+      <div class="dot" style="background:var(--purple)"></div>
+      <span>QBC1 Stack VM Simulator</span>
+    </div>
+    <div class="card-body">
+      <p style="color:var(--muted);font-size:0.85rem;margin-bottom:16px">
+        Load a <code>.qbc</code> file on the Rule Disassembler tab first, then set market feature values and run the VM to see which trading intent fires.
+      </p>
+
+      <div style="margin-bottom:16px">
+        <label style="font-size:0.8rem;color:var(--muted)">64-bit Gate Register (hex, e.g. <code>0x00000000000000FF</code>)</label>
+        <input type="text" id="vmReg" value="0x00000000000000FF" style="width:260px;background:var(--surf2);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-family:var(--mono);font-size:0.85rem;margin-top:4px">
+      </div>
+
+      <div class="vm-inputs">
+        <div class="vm-input"><label>HURST (0–1)</label><input type="number" id="f_HURST" value="0.62" step="0.01" min="0" max="1"></div>
+        <div class="vm-input"><label>VAR_RATIO</label><input type="number" id="f_VAR_RATIO" value="1.24" step="0.01"></div>
+        <div class="vm-input"><label>KALMAN_VEL_NORM</label><input type="number" id="f_KALMAN_VEL_NORM" value="0.85" step="0.01"></div>
+        <div class="vm-input"><label>Z_SCORE</label><input type="number" id="f_Z_SCORE" value="-0.40" step="0.01"></div>
+        <div class="vm-input"><label>OU_HALFLIFE (bars)</label><input type="number" id="f_OU_HALFLIFE" value="22.0" step="0.5"></div>
+        <div class="vm-input"><label>EWMA_VOL</label><input type="number" id="f_EWMA_VOL" value="0.14" step="0.001"></div>
+        <div class="vm-input"><label>EQUITY_DD_PCT (%)</label><input type="number" id="f_EQUITY_DD_PCT" value="1.8" step="0.1"></div>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-top:8px">
+        <button class="btn" onclick="runVM()">▶ Run VM</button>
+        <button class="btn secondary" onclick="loadVMPreset('trend')">Load Trend Scenario</button>
+        <button class="btn secondary" onclick="loadVMPreset('mr')">Load Mean-Revert Scenario</button>
+        <button class="btn secondary" onclick="loadVMPreset('cut')">Load Equity Cut Scenario</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="vmResult" class="hidden">
+    <div class="card">
+      <div class="card-header">
+        <div class="dot" style="background:var(--green)"></div>
+        <span>VM Result</span>
+      </div>
+      <div class="card-body">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px">
+          <span id="vmIntent" class="intent-badge"></span>
+          <span id="vmEngine" class="intent-ENGINE"></span>
+        </div>
+        <div id="vmTrace" class="trace-line"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+// CONSTANTS
+// ══════════════════════════════════════════════════════════════════
+const GATE_BITS = {
+  0:'GATE_DATA_READY', 1:'GATE_SESSION_ACTIVE', 2:'GATE_SPREAD_OK',
+  3:'GATE_VOL_NORMAL', 4:'GATE_MARGIN_OK', 5:'GATE_DD_OK',
+  6:'GATE_COOLDOWN_OK', 7:'GATE_NEWS_CLEAR',
+  8:'REGIME_TREND_PERSISTENT', 9:'REGIME_MEAN_REVERT',
+  10:'REGIME_HTF_BULL', 11:'REGIME_HTF_BEAR',
+  12:'SIG_SINGLE_LONG_PULLBACK', 13:'SIG_SINGLE_SHORT_PULLBACK',
+  14:'OU_HALFLIFE_VALID', 15:'SIG_DCA_ZSCORE_LONG',
+  16:'SIG_DCA_ZSCORE_SHORT', 17:'ARB_ENGINE_A_ACTIVE',
+  18:'ARB_ENGINE_B_ACTIVE', 19:'ARB_RECOVERY_FREEZE',
+  32:'EXEC_BE_ARMED', 33:'EXEC_TRAIL_ACTIVE',
+  34:'EXEC_BASKET_SKEW_ON', 35:'EXEC_KILL_SWITCH_TRIPPED',
+};
+
+const PARAM_DEFS = [
+  {key:'hurst_trend_th',   label:'hurst_trend_th',   group:'Regime Detection', doc:'H > threshold → Engine A (Trend)'},
+  {key:'hurst_mr_th',      label:'hurst_mr_th',       group:'Regime Detection', doc:'H < threshold → Engine B (Mean-Rev)'},
+  {key:'kalman_q_pos',     label:'kalman_q_pos',      group:'Kalman Filter',    doc:'Process noise — position (Q₁₁)'},
+  {key:'kalman_q_vel',     label:'kalman_q_vel',      group:'Kalman Filter',    doc:'Process noise — velocity (Q₂₂)'},
+  {key:'kalman_r_obs',     label:'kalman_r_obs',      group:'Kalman Filter',    doc:'Observation noise (R)'},
+  {key:'ewma_lambda',      label:'ewma_lambda',       group:'Vol & Sizing',     doc:'EWMA decay λ for volatility estimate'},
+  {key:'target_ann_vol',   label:'target_ann_vol',    group:'Vol & Sizing',     doc:'Annualised vol target (fractional)'},
+  {key:'kelly_fraction',   label:'kelly_fraction',    group:'Vol & Sizing',     doc:'Fractional Kelly multiplier'},
+  {key:'single_rr_ratio',  label:'single_rr_ratio',   group:'Engine A (Trend)', doc:'R:R target for single order TP'},
+  {key:'single_be_trigger_r',label:'single_be_trigger_r',group:'Engine A (Trend)',doc:'R-multiple to arm breakeven'},
+  {key:'single_be_lock_r', label:'single_be_lock_r',  group:'Engine A (Trend)', doc:'R-lock offset above entry after BE'},
+  {key:'ou_halflife_min',  label:'ou_halflife_min_bars',group:'Engine B (DCA)', doc:'OU half-life lower bound (bars)'},
+  {key:'ou_halflife_max',  label:'ou_halflife_max_bars',group:'Engine B (DCA)', doc:'OU half-life upper bound (bars)'},
+  {key:'dca_z_entry',      label:'dca_z_entry',       group:'Engine B (DCA)',   doc:'|Z-score| threshold for first DCA layer'},
+  {key:'dca_z_step',       label:'dca_z_step',        group:'Engine B (DCA)',   doc:'Z-score step between DCA layers'},
+  {key:'dca_lot_mult',     label:'dca_lot_mult',      group:'Engine B (DCA)',   doc:'Lot multiplier per DCA layer'},
+  {key:'dca_skew_gamma',   label:'dca_skew_gamma',    group:'Engine B (DCA)',   doc:'HJB inventory-skew TP coefficient γ'},
+  {key:'hard_equity_cut_pct',label:'hard_equity_cut_pct',group:'Guard Rails',  doc:'Hard equity stop-out (% drawdown)'},
+  {key:'max_spread_points',label:'max_spread_points',  group:'Guard Rails',     doc:'Max spread filter (points)'},
+];
+
+const FEATURES = {HURST:0, VAR_RATIO:1, KALMAN_VEL_NORM:2, Z_SCORE:3, OU_HALFLIFE:4, EWMA_VOL:5, EQUITY_DD_PCT:6};
+const FEAT_NAMES = Object.fromEntries(Object.entries(FEATURES).map(([k,v])=>[v,k]));
+const INTENTS = {0:'FLAT', 1:'LONG', 2:'SHORT'};
+const ENGINES = {0:'NONE', 1:'SINGLE_A', 2:'DCA_B'};
+
+let loadedQbc = null;
+let loadedPreset = null;
+
+// ══════════════════════════════════════════════════════════════════
+// TAB SWITCHING
+// ══════════════════════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('[id^="tab-"]').forEach(t => t.classList.add('hidden'));
+  document.getElementById('tab-'+name).classList.remove('hidden');
+  event.target.classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// DRAG & DROP HELPERS
+// ══════════════════════════════════════════════════════════════════
+function onDrag(e, id) { e.preventDefault(); document.getElementById(id).classList.add('drag'); }
+function offDrag(id) { document.getElementById(id).classList.remove('drag'); }
+function onDropPreset(e) { e.preventDefault(); offDrag('dropPreset'); loadPreset(e.dataTransfer.files[0]); }
+function onDropQbc(e)    { e.preventDefault(); offDrag('dropQbc');    loadQbc(e.dataTransfer.files[0]); }
+
+// ══════════════════════════════════════════════════════════════════
+// CRC32 (standard polynomial 0xEDB88320 reflected)
+// ══════════════════════════════════════════════════════════════════
+function makeCrc32Table() {
+  const t = new Uint32Array(256);
+  for(let i=0;i<256;i++) {
+    let c=i; for(let j=0;j<8;j++) c = (c&1) ? (0xEDB88320^(c>>>1)) : (c>>>1);
+    t[i]=c;
+  }
+  return t;
+}
+const CRC32_TABLE = makeCrc32Table();
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for(let i=0;i<buf.length;i++) c = CRC32_TABLE[(c^buf[i])&0xFF] ^ (c>>>8);
+  return (c^0xFFFFFFFF)>>>0;
+}
+
+// CRC16-CCITT (0x1021, init 0xFFFF)
+function crc16ccitt(buf) {
+  let crc = 0xFFFF;
+  for(const b of buf) {
+    crc ^= (b<<8);
+    for(let i=0;i<8;i++) crc = (crc&0x8000) ? ((crc<<1)^0x1021) : (crc<<1);
+    crc &= 0xFFFF;
+  }
+  return crc;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// IEEE-754 helpers
+// ══════════════════════════════════════════════════════════════════
+function f32bits(val) {
+  const buf = new ArrayBuffer(4);
+  new DataView(buf).setFloat32(0, val, false); // big-endian for bit display
+  const b = new Uint8Array(buf);
+  let bits = '';
+  for(const byte of b) bits += byte.toString(2).padStart(8,'0');
+  return bits; // 32 chars
+}
+
+function renderIEEE(bits) {
+  const s  = `<span class="ieee-sign">${bits[0]}</span>`;
+  const e  = `<span class="ieee-exp">${bits.slice(1,9)}</span>`;
+  const m  = `<span class="ieee-mant">${bits.slice(9)}</span>`;
+  return `<div class="ieee-row">${s}|${e}|${m}</div>`;
+}
+
+function renderBits(bits) {
+  return bits.split('').map(b => `<span class="${b==='1'?'bit-1':'bit-0'}">${b}</span>`).join('');
+}
+
+function toHexLE(val) {
+  const buf = new ArrayBuffer(4);
+  new DataView(buf).setFloat32(0, val, true); // little-endian
+  const b = new Uint8Array(buf);
+  return Array.from(b).map(x=>x.toString(16).toUpperCase().padStart(2,'0')).join(' ');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// PRESET DECODER
+// ══════════════════════════════════════════════════════════════════
+function decodePreset(buffer) {
+  if(buffer.byteLength !== 128) return null;
+  const dv = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+  // Magic
+  const magic = String.fromCharCode(bytes[0],bytes[1],bytes[2],bytes[3]);
+  const version = dv.getUint16(4, true);
+  const flags   = dv.getUint16(6, true);
+
+  // Symbol (8 bytes at offset 8)
+  let symbol = '';
+  for(let i=8;i<16;i++) { const c=bytes[i]; if(c) symbol+=String.fromCharCode(c); }
+
+  const magic_number = dv.getUint32(16, true);
+
+  // 19 floats starting at offset 20
+  const floats = [];
+  for(let i=0;i<19;i++) floats.push(dv.getFloat32(20+i*4, true));
+
+  // 4 control bytes at offset 96
+  const max_dca_layers   = bytes[96];
+  const cooldown_bars    = bytes[97];
+  const session_start    = bytes[98];
+  const session_end      = bytes[99];
+
+  // Gate mask u64 at offset 100 (read as two u32 LE)
+  const gate_low  = dv.getUint32(100, true);
+  const gate_high = dv.getUint32(104, true);
+
+  // CRC32 at bytes 124-127 (over first 124 bytes)
+  const storedCrc = dv.getUint32(124, true);
+  const computedCrc = crc32(bytes.slice(0, 124));
+
+  return {
+    magic, version, flags, symbol, magic_number, floats,
+    max_dca_layers, cooldown_bars, session_start, session_end,
+    gate_low, gate_high, storedCrc, computedCrc,
+    crcOk: storedCrc === computedCrc,
+  };
+}
+
+function renderPreset(p) {
+  if(!p) { alert('Invalid preset file. Expected 128-byte QM5H frame.'); return; }
+
+  // CRC badge
+  document.getElementById('crcBadge').innerHTML = p.crcOk
+    ? `<span class="crc-ok">CRC32 OK · 0x${p.storedCrc.toString(16).toUpperCase().padStart(8,'0')}</span>`
+    : `<span class="crc-err">CRC32 FAIL · stored 0x${p.storedCrc.toString(16).toUpperCase().padStart(8,'0')} ≠ 0x${p.computedCrc.toString(16).toUpperCase().padStart(8,'0')}</span>`;
+
+  // Header rows
+  const hr = document.getElementById('headerRows');
+  hr.innerHTML = `
+    <tr><td class="mono">magic</td><td class="val">"${p.magic}"</td><td class="hex">51 4D 35 48</td><td class="bits-display">${renderBits('01010001010011010011010101001000')}</td></tr>
+    <tr><td class="mono">version</td><td class="val">0x${p.version.toString(16).toUpperCase().padStart(4,'0')}</td><td class="hex">${(p.version&0xFF).toString(16).toUpperCase().padStart(2,'0')} ${(p.version>>8).toString(16).toUpperCase().padStart(2,'0')}</td><td>—</td></tr>
+    <tr><td class="mono">flags</td><td class="val">0b${p.flags.toString(2).padStart(8,'0')}</td><td class="hex">${(p.flags&0xFF).toString(16).toUpperCase().padStart(2,'0')} ${(p.flags>>8).toString(16).toUpperCase().padStart(2,'0')}</td><td class="bits-display">${renderBits(p.flags.toString(2).padStart(16,'0'))}</td></tr>
+    <tr><td class="mono">symbol</td><td class="val">"${p.symbol}"</td><td class="hex">${Array.from(p.symbol).map(c=>c.charCodeAt(0).toString(16).toUpperCase()).join(' ')}</td><td>—</td></tr>
+    <tr><td class="mono">magic_number</td><td class="val">${p.magic_number}</td><td class="hex">${p.magic_number.toString(16).toUpperCase().padStart(8,'0').match(/../g).join(' ')}</td><td>—</td></tr>
+  `;
+
+  // Param rows
+  const pr = document.getElementById('paramRows');
+  let lastGroup = '';
+  let html = '';
+  p.floats.forEach((v, i) => {
+    const def = PARAM_DEFS[i];
+    if(!def) return;
+    if(def.group !== lastGroup) {
+      html += `<tr class="section-row"><td colspan="5">── ${def.group}</td></tr>`;
+      lastGroup = def.group;
+    }
+    const bits = f32bits(v);
+    const hexLE = toHexLE(v);
+    html += `<tr>
+      <td class="mono" title="${def.doc}">${def.label}</td>
+      <td class="param-group" style="font-size:0.72rem">${def.group}</td>
+      <td class="val">${v.toPrecision(6)}</td>
+      <td class="hex">${hexLE}</td>
+      <td>${renderIEEE(bits)}</td>
+    </tr>`;
+  });
+  pr.innerHTML = html;
+
+  // Control rows
+  document.getElementById('ctrlRows').innerHTML = `
+    <tr><td class="mono">max_dca_layers</td><td class="val">${p.max_dca_layers}</td><td class="hex">0x${p.max_dca_layers.toString(16).toUpperCase().padStart(2,'0')}</td></tr>
+    <tr><td class="mono">cooldown_bars</td><td class="val">${p.cooldown_bars}</td><td class="hex">0x${p.cooldown_bars.toString(16).toUpperCase().padStart(2,'0')}</td></tr>
+    <tr><td class="mono">session_start_hour</td><td class="val">${p.session_start}:00 UTC</td><td class="hex">0x${p.session_start.toString(16).toUpperCase().padStart(2,'0')}</td></tr>
+    <tr><td class="mono">session_end_hour</td><td class="val">${p.session_end}:00 UTC</td><td class="hex">0x${p.session_end.toString(16).toUpperCase().padStart(2,'0')}</td></tr>
+    <tr><td class="mono">gate_required_mask</td><td class="val">0x${p.gate_high.toString(16).toUpperCase().padStart(8,'0')}${p.gate_low.toString(16).toUpperCase().padStart(8,'0')}</td><td>—</td></tr>
+  `;
+
+  // Gate grid (64 bits)
+  const gg = document.getElementById('gateGrid');
+  const gl = document.getElementById('gateLegend');
+  let ghtml = '', legendHtml = '';
+  for(let bit=0; bit<64; bit++) {
+    const word = bit < 32 ? p.gate_low : p.gate_high;
+    const isOn = (word >>> (bit % 32)) & 1;
+    const name = GATE_BITS[bit];
+    const shortName = name ? name.replace('GATE_','').replace('REGIME_','').replace('SIG_','').replace('ARB_','').replace('EXEC_','') : bit.toString();
+    ghtml += `<div class="gate-bit ${isOn?'on':'off'} ${name?'named':''}" title="Bit ${bit}: ${name||'reserved'} = ${isOn}">
+      <span>${bit}</span>
+    </div>`;
+    if(name && isOn) {
+      legendHtml += `<div class="gate-legend-item"><div class="gate-legend-dot" style="background:var(--accent)"></div>${name}</div>`;
+    }
+  }
+  gg.innerHTML = ghtml;
+  gl.innerHTML = legendHtml || '<span style="color:var(--muted);font-size:0.8rem">No named bits active</span>';
+
+  document.getElementById('presetResult').classList.remove('hidden');
+}
+
+function loadPreset(file) {
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    loadedPreset = decodePreset(e.target.result);
+    renderPreset(loadedPreset);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Sample preset with zeroed params (matches public .bin)
+function loadSamplePreset() {
+  const sample = new Uint8Array(128);
+  const dv = new DataView(sample.buffer);
+  // Magic "QM5H"
+  sample[0]=0x51; sample[1]=0x4D; sample[2]=0x35; sample[3]=0x48;
+  // version 0x0100 LE
+  dv.setUint16(4, 0x0100, true);
+  // flags 0x001F
+  dv.setUint16(6, 0x001F, true);
+  // symbol "XAUUSD\0\0"
+  'XAUUSD'.split('').forEach((c,i) => sample[8+i]=c.charCodeAt(0));
+  // magic_number = 0 (zeroed in public)
+  dv.setUint32(16, 0, true);
+  // 19 floats = 0.0
+  for(let i=0;i<19;i++) dv.setFloat32(20+i*4, 0.0, true);
+  // control: zeroed
+  sample[96]=0; sample[97]=0; sample[98]=0; sample[99]=0;
+  // gate mask 0xFF
+  dv.setUint32(100, 0xFF, true);
+  dv.setUint32(104, 0x00, true);
+  // compute CRC32
+  const c = crc32(sample.slice(0,124));
+  dv.setUint32(124, c, true);
+  loadedPreset = decodePreset(sample.buffer);
+  renderPreset(loadedPreset);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// QBC1 DISASSEMBLER
+// ══════════════════════════════════════════════════════════════════
+function disassembleQbc(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const dv = new DataView(buffer);
+
+  // Header: "QBC1" (4) + code_len u16 (2) + crc16 u16 (2)
+  if(bytes[0]!==0x51||bytes[1]!==0x42||bytes[2]!==0x43||bytes[3]!==0x31)
+    return null;
+
+  const code_len  = dv.getUint16(4, true);
+  const stored_crc = dv.getUint16(6, true);
+  const code = bytes.slice(8, 8+code_len);
+  const computed_crc = crc16ccitt(code);
+
+  const lines = [];
+  let pc = 0;
+  while(pc < code.length) {
+    const addr = pc;
+    const op = code[pc];
+    if(op === 0x01) {
+      lines.push({addr, op:'LOAD_REG_LOW32', args:'', comment:'push low 32 bits of gate register'});
+      pc++;
+    } else if(op === 0x02) {
+      const fid = code[pc+1];
+      const fname = FEAT_NAMES[fid] || `0x${fid.toString(16)}`;
+      lines.push({addr, op:'LOAD_FEATURE_F32', args:fname, comment:`push market feature ${fname} (id=${fid})`});
+      pc+=2;
+    } else if(op === 0x03) {
+      const val = dv.getFloat32(8+pc+1, true);
+      lines.push({addr, op:'PUSH_F32', args:val.toPrecision(5), comment:`push float constant`});
+      pc+=5;
+    } else if(op === 0x04) {
+      const val = dv.getUint32(8+pc+1, true);
+      lines.push({addr, op:'PUSH_U32', args:`0x${val.toString(16).toUpperCase().padStart(8,'0')}`, comment:`push uint32 constant`});
+      pc+=5;
+    } else if(op === 0x10) {
+      lines.push({addr, op:'AND_U32', args:'', comment:'pop b,a → push a&b (uint32)'});
+      pc++;
+    } else if(op === 0x11) {
+      lines.push({addr, op:'EQ_U32', args:'', comment:'pop b,a → push (a==b)?1:0'});
+      pc++;
+    } else if(op === 0x12) {
+      lines.push({addr, op:'CMP_GT_F32', args:'', comment:'pop b,a → push (a>b)?1:0'});
+      pc++;
+    } else if(op === 0x13) {
+      lines.push({addr, op:'CMP_LT_F32', args:'', comment:'pop b,a → push (a<b)?1:0'});
+      pc++;
+    } else if(op === 0x14) {
+      lines.push({addr, op:'AND_BOOL', args:'', comment:'pop b,a → push (a&&b)?1:0'});
+      pc++;
+    } else if(op === 0x15) {
+      lines.push({addr, op:'OR_BOOL', args:'', comment:'pop b,a → push (a||b)?1:0'});
+      pc++;
+    } else if(op === 0x20) {
+      const rel = dv.getInt16(8+pc+1, true);
+      const target = pc+3+rel;
+      lines.push({addr, op:'JZ', args:`→ ${target.toString(16).toUpperCase().padStart(4,'0')} (rel=${rel>=0?'+':''}${rel})`, comment:'jump if top of stack == 0', isJmp:true});
+      pc+=3;
+    } else if(op === 0x21) {
+      const rel = dv.getInt16(8+pc+1, true);
+      const target = pc+3+rel;
+      lines.push({addr, op:'JMP', args:`→ ${target.toString(16).toUpperCase().padStart(4,'0')} (rel=${rel>=0?'+':''}${rel})`, comment:'unconditional jump', isJmp:true});
+      pc+=3;
+    } else if(op === 0x30) {
+      const intent = INTENTS[code[pc+1]] || `0x${code[pc+1].toString(16)}`;
+      const engine = ENGINES[code[pc+2]] || `0x${code[pc+2].toString(16)}`;
+      lines.push({addr, op:`EMIT_INTENT`, args:`${intent} via ${engine}`, comment:'output trading signal', isEmit:true});
+      pc+=3;
+    } else if(op === 0xFF) {
+      lines.push({addr, op:'HALT', args:'', comment:'end of program', isHalt:true});
+      pc++;
+    } else {
+      lines.push({addr, op:`UNKNOWN`, args:`0x${op.toString(16).toUpperCase()}`, comment:'unknown opcode'});
+      pc++;
+    }
+  }
+
+  return {code_len, stored_crc, computed_crc, crcOk: stored_crc===computed_crc, lines};
+}
+
+function renderDisasm(d) {
+  if(!d) { alert('Invalid .qbc file. Expected QBC1 header.'); return; }
+
+  document.getElementById('qbcCrcBadge').innerHTML = d.crcOk
+    ? `<span class="crc-ok">CRC16-CCITT OK · 0x${d.stored_crc.toString(16).toUpperCase().padStart(4,'0')}</span>`
+    : `<span class="crc-err">CRC16 FAIL · stored 0x${d.stored_crc.toString(16).toUpperCase().padStart(4,'0')}</span>`;
+
+  document.getElementById('qbcHeaderRows').innerHTML = `
+    <tr><td class="mono">magic</td><td class="val">"QBC1"</td><td class="hex">51 42 43 31</td></tr>
+    <tr><td class="mono">code_len</td><td class="val">${d.code_len} bytes</td><td class="hex">0x${d.code_len.toString(16).toUpperCase().padStart(4,'0')}</td></tr>
+    <tr><td class="mono">crc16</td><td class="val">0x${d.stored_crc.toString(16).toUpperCase().padStart(4,'0')}</td><td>CCITT poly G(x)=x¹⁶+x¹²+x⁵+1</td></tr>
+  `;
+
+  let html = '';
+  for(const line of d.lines) {
+    const addr = `<span class="addr">${line.addr.toString(16).toUpperCase().padStart(4,'0')}:</span>`;
+    const cls = line.isEmit ? 'emit' : line.isHalt ? 'halt' : line.isJmp ? 'jmp' : 'op';
+    const op = `<span class="${cls}">${line.op}</span>`;
+    const args = line.args ? `<span class="operand"> ${line.args}</span>` : '';
+    const comment = `<span class="comment" style="margin-left:16px">; ${line.comment}</span>`;
+    html += `<div class="trace-line">${addr} ${op}${args}${comment}</div>`;
+  }
+
+  document.getElementById('disasmOutput').innerHTML = html;
+  document.getElementById('qbcResult').classList.remove('hidden');
+}
+
+function loadQbc(file) {
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    loadedQbc = { raw: e.target.result, disasm: disassembleQbc(e.target.result) };
+    renderDisasm(loadedQbc.disasm);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Build default rule program bytecode (reference program for sample)
+function buildSampleQbc() {
+  // Minimal rule: check gate | check equity | check hurst + kalman_vel → LONG SINGLE_A | check hurst + zscore → LONG DCA_B | FLAT
+  const prog = [
+    0x01,                                                 // LOAD_REG_LOW32
+    0x04,0xFF,0x00,0x00,0x00,                             // PUSH_U32 0x000000FF
+    0x10,                                                 // AND_U32
+    0x04,0xFF,0x00,0x00,0x00,                             // PUSH_U32 0x000000FF
+    0x11,                                                 // EQ_U32
+    0x20,0x3B,0x00,                                       // JZ +59 → FLAT (pc=0x4B)
+    0x02,0x06,                                            // LOAD_FEATURE_F32 EQUITY_DD_PCT
+    0x03,0x00,0x00,0x40,0x41,                             // PUSH_F32 12.0
+    0x13,                                                 // CMP_LT_F32
+    0x20,0x30,0x00,                                       // JZ +48 → FLAT
+    0x02,0x00,                                            // LOAD_FEATURE_F32 HURST
+    0x03,0x00,0x00,0x0C,0x3F,                             // PUSH_F32 0.55
+    0x12,                                                 // CMP_GT_F32
+    0x02,0x02,                                            // LOAD_FEATURE_F32 KALMAN_VEL_NORM
+    0x03,0x00,0x00,0x00,0x3F,                             // PUSH_F32 0.50
+    0x12,                                                 // CMP_GT_F32
+    0x14,                                                 // AND_BOOL
+    0x20,0x04,0x00,                                       // JZ +4 → next block
+    0x30,0x01,0x01,                                       // EMIT_INTENT LONG SINGLE_A
+    0xFF,                                                 // HALT
+    0x02,0x00,                                            // LOAD_FEATURE_F32 HURST
+    0x03,0x00,0x00,0x66,0x3E,                             // PUSH_F32 0.45
+    0x13,                                                 // CMP_LT_F32
+    0x02,0x03,                                            // LOAD_FEATURE_F32 Z_SCORE
+    0x03,0x00,0x00,0xE0,0xBF,                             // PUSH_F32 -1.75
+    0x13,                                                 // CMP_LT_F32
+    0x14,                                                 // AND_BOOL
+    0x20,0x04,0x00,                                       // JZ +4 → FLAT
+    0x30,0x01,0x02,                                       // EMIT_INTENT LONG DCA_B
+    0xFF,                                                 // HALT
+    0x30,0x00,0x00,                                       // EMIT_INTENT FLAT NONE
+    0xFF,                                                 // HALT
+  ];
+  const code = new Uint8Array(prog);
+  const crc  = crc16ccitt(code);
+  const buf  = new Uint8Array(8 + code.length);
+  const dv   = new DataView(buf.buffer);
+  buf[0]=0x51;buf[1]=0x42;buf[2]=0x43;buf[3]=0x31;
+  dv.setUint16(4, code.length, true);
+  dv.setUint16(6, crc, true);
+  buf.set(code, 8);
+  return buf.buffer;
+}
+
+function loadSampleQbc() {
+  const raw = buildSampleQbc();
+  loadedQbc = { raw, disasm: disassembleQbc(raw) };
+  renderDisasm(loadedQbc.disasm);
+}
+
+// ══════════════════════════════════════════════════════════════════
+// VM SIMULATOR
+// ══════════════════════════════════════════════════════════════════
+function getVMInputs() {
+  const reg = parseInt(document.getElementById('vmReg').value, 16) || 0xFF;
+  const feats = {};
+  for(const [k,v] of Object.entries(FEATURES)) {
+    feats[v] = parseFloat(document.getElementById(`f_${k}`).value) || 0;
+  }
+  return { reg, feats };
+}
+
+function traceVM(code, reg64, feats) {
+  const bytes = new Uint8Array(code);
+  const dv = new DataView(code);
+  const stack = [];
+  const trace = [];
+  let pc = 0;
+  let intent = 'FLAT', engine = 'NONE';
+
+  while(pc < bytes.length && trace.length < 200) {
+    const addr = pc;
+    const op = bytes[pc];
+    if(op === 0x01) {
+      const v = reg64 & 0xFFFFFFFF;
+      stack.push(v);
+      trace.push({pc:addr, text:`LOAD_REG_LOW32 → 0x${v.toString(16).toUpperCase().padStart(8,'0')}`});
+      pc++;
+    } else if(op === 0x02) {
+      const fid = bytes[pc+1];
+      const v = feats[fid] !== undefined ? feats[fid] : 0;
+      stack.push(v);
+      trace.push({pc:addr, text:`LOAD_FEATURE_F32 ${FEAT_NAMES[fid]||fid} → ${v.toFixed(4)}`});
+      pc+=2;
+    } else if(op === 0x03) {
+      const v = dv.getFloat32(pc+1, true);
+      stack.push(v);
+      trace.push({pc:addr, text:`PUSH_F32 ${v.toPrecision(5)}`});
+      pc+=5;
+    } else if(op === 0x04) {
+      const v = dv.getUint32(pc+1, true);
+      stack.push(v);
+      trace.push({pc:addr, text:`PUSH_U32 0x${v.toString(16).toUpperCase().padStart(8,'0')}`});
+      pc+=5;
+    } else if(op === 0x10) {
+      const b=stack.pop(), a=stack.pop(), r=(a&b)>>>0;
+      stack.push(r);
+      trace.push({pc:addr, text:`AND_U32 → 0x${r.toString(16).toUpperCase().padStart(8,'0')}`});
+      pc++;
+    } else if(op === 0x11) {
+      const b=stack.pop(), a=stack.pop(), r=a===b?1:0;
+      stack.push(r);
+      trace.push({pc:addr, text:`EQ_U32 → ${r}`});
+      pc++;
+    } else if(op === 0x12) {
+      const b=stack.pop(), a=stack.pop(), r=a>b?1:0;
+      stack.push(r);
+      trace.push({pc:addr, text:`CMP_GT_F32 (${a.toFixed(4)} > ${b.toFixed(4)}) → ${r}`});
+      pc++;
+    } else if(op === 0x13) {
+      const b=stack.pop(), a=stack.pop(), r=a<b?1:0;
+      stack.push(r);
+      trace.push({pc:addr, text:`CMP_LT_F32 (${a.toFixed(4)} < ${b.toFixed(4)}) → ${r}`});
+      pc++;
+    } else if(op === 0x14) {
+      const b=stack.pop(), a=stack.pop(), r=(a&&b)?1:0;
+      stack.push(r); trace.push({pc:addr, text:`AND_BOOL → ${r}`}); pc++;
+    } else if(op === 0x15) {
+      const b=stack.pop(), a=stack.pop(), r=(a||b)?1:0;
+      stack.push(r); trace.push({pc:addr, text:`OR_BOOL → ${r}`}); pc++;
+    } else if(op === 0x20) {
+      const rel = dv.getInt16(pc+1, true);
+      const cond = stack.pop();
+      const nxt = cond===0 ? pc+3+rel : pc+3;
+      trace.push({pc:addr, text:`JZ cond=${cond} → pc=0x${nxt.toString(16).toUpperCase().padStart(4,'0')}`});
+      pc = nxt;
+    } else if(op === 0x21) {
+      const rel = dv.getInt16(pc+1, true);
+      const nxt = pc+3+rel;
+      trace.push({pc:addr, text:`JMP → pc=0x${nxt.toString(16).toUpperCase().padStart(4,'0')}`});
+      pc = nxt;
+    } else if(op === 0x30) {
+      intent = INTENTS[bytes[pc+1]]||'?';
+      engine = ENGINES[bytes[pc+2]]||'?';
+      trace.push({pc:addr, text:`EMIT_INTENT ${intent} via ${engine}`, isEmit:true});
+      pc+=3;
+    } else if(op === 0xFF) {
+      trace.push({pc:addr, text:'HALT', isHalt:true});
+      break;
+    } else { pc++; }
+  }
+  return {intent, engine, trace};
+}
+
+function runVM() {
+  const qbc = loadedQbc;
+  if(!qbc) {
+    // Use built-in sample
+    const raw = buildSampleQbc();
+    loadedQbc = { raw, disasm: disassembleQbc(raw) };
+  }
+
+  const rawBytes = new Uint8Array(loadedQbc.raw);
+  const code_len = new DataView(loadedQbc.raw).getUint16(4, true);
+  const code = loadedQbc.raw.slice(8, 8+code_len);
+
+  const {reg, feats} = getVMInputs();
+  const {intent, engine, trace} = traceVM(code, reg, feats);
+
+  document.getElementById('vmIntent').className = `intent-badge intent-${intent}`;
+  document.getElementById('vmIntent').textContent = intent;
+  document.getElementById('vmEngine').textContent = `via ${engine}`;
+
+  const traceHtml = trace.map(t => {
+    const cls = t.isEmit ? 'style="color:var(--green)"' : t.isHalt ? 'style="color:var(--red)"' : '';
+    return `<div class="trace-line" ${cls}><span class="pc">pc=${t.pc.toString(16).toUpperCase().padStart(4,'0')}</span> <span class="op">${t.text}</span></div>`;
+  }).join('');
+  document.getElementById('vmTrace').innerHTML = traceHtml;
+  document.getElementById('vmResult').classList.remove('hidden');
+}
+
+function loadVMPreset(scenario) {
+  const scenarios = {
+    trend: {HURST:'0.62', VAR_RATIO:'1.24', KALMAN_VEL_NORM:'0.85', Z_SCORE:'-0.40', OU_HALFLIFE:'22.0', EWMA_VOL:'0.14', EQUITY_DD_PCT:'1.8', reg:'0x00000000000005FF'},
+    mr:    {HURST:'0.37', VAR_RATIO:'0.72', KALMAN_VEL_NORM:'-0.15', Z_SCORE:'-2.15', OU_HALFLIFE:'14.0', EWMA_VOL:'0.13', EQUITY_DD_PCT:'3.2', reg:'0x00000000000042FF'},
+    cut:   {HURST:'0.37', VAR_RATIO:'0.72', KALMAN_VEL_NORM:'-0.15', Z_SCORE:'-2.40', OU_HALFLIFE:'14.0', EWMA_VOL:'0.19', EQUITY_DD_PCT:'12.5', reg:'0x00000000000042FF'},
+  };
+  const s = scenarios[scenario];
+  document.getElementById('vmReg').value = s.reg;
+  for(const [k] of Object.entries(FEATURES)) {
+    document.getElementById(`f_${k}`).value = s[k];
+  }
+}
+</script>
+</body>
+</html>
