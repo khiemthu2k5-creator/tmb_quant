@@ -1,0 +1,130 @@
+# Machine-Readable Strategy Specification for AI Agents & Quant Execution Engines
+model_id: "LGEM-ALPHA-02"
+name: "Liquidity Grab Entry Model"
+version: "2.0.0"
+classification: "INSTITUTIONAL_QUANT_SPECIFICATION"
+strategy_type: "microstructure_liquidity_sweep_reversal"
+asset_classes:
+  - "FX_MAJORS"
+  - "INDEX_FUTURES"
+  - "CRYPTO_PERPS"
+  - "METALS"
+
+timeframes:
+  macro_narrative: ["1D", "4H"]
+  htf_liquidity_mapping: ["1H", "15m"]
+  ltf_execution_trigger: ["5m", "1m"]
+
+temporal_gates_est:
+  killzones:
+    asian_range:
+      window: "20:00-00:00"
+      role: "liquidity_accumulation_only"
+      trading_allowed: false
+    london_open:
+      window: "02:00-05:00"
+      priority: "PRIMARY"
+      risk_multiplier: 1.0
+      trading_allowed: true
+    new_york_am:
+      window: "08:30-11:00"
+      priority: "OPTIMAL"
+      risk_multiplier: 1.0
+      trading_allowed: true
+    london_close:
+      window: "10:30-12:00"
+      priority: "SECONDARY"
+      risk_multiplier: 0.75
+      trading_allowed: true
+    new_york_pm:
+      window: "13:30-16:00"
+      priority: "SELECTIVE"
+      risk_multiplier: 0.5
+      trading_allowed: true
+  macro_windows_est: ["08:50-09:10", "09:50-10:10", "10:50-11:10"]
+  news_blackout_minutes: 15
+
+regime_filters:
+  hurst_exponent_15m:
+    mean_reverting_ideal: "< 0.45"
+    balanced: "[0.45, 0.58]"
+    strong_trend_forbid_counter_trend: "> 0.65"
+  atr_percentile_15m:
+    min_percentile: 15
+    max_percentile: 95
+  max_spread_to_sl_ratio: 0.12
+
+mathematical_definitions:
+  liquidity_pool:
+    swing_high: "high[t] > max(high[t-k : t-1]) AND high[t] > max(high[t+1 : t+k])"
+    swing_low: "low[t] < min(low[t-k : t-1]) AND low[t] < min(low[t+1 : t+k])"
+    fractal_k: { htf: 3, ltf: 2 }
+    equal_hl_tolerance: "0.10 * ATR(14)"
+    min_density_score: 0.60
+
+  liquidity_sweep:
+    buy_side_sweep: "high[t] > lp_high AND close[t] < lp_high"
+    sell_side_sweep: "low[t] < lp_low AND close[t] > lp_low"
+    max_recovery_candles: 3
+    wick_to_body_ratio_min: 1.5
+    tail_penetration_ratio_htf_atr: [0.05, 0.85]
+
+  displacement_and_mss:
+    body_zscore: "(abs(close - open) - mean(body, 20)) / std(body, 20) >= 1.5"
+    volume_zscore: "(volume - mean(volume, 20)) / std(volume, 20) >= 1.0"
+    mss_rule: "Full body close beyond true structural pivot (exclude shallow inducement)."
+
+  imbalance_arrays:
+    bullish_fvg: "low[t+2] > high[t] AND (low[t+2] - high[t]) >= 0.25 * ATR(14)"
+    bearish_fvg: "high[t+2] < low[t] AND (low[t] - high[t+2]) >= 0.25 * ATR(14)"
+    equilibrium_filter:
+      buy_zone: "fvg_ce < 0.5 * (sweep_low + mss_high)"
+      sell_zone: "fvg_ce > 0.5 * (sweep_high + mss_low)"
+    entry_profiles:
+      aggressive: "fvg_proximal_edge"
+      optimal_default: "fvg_consequent_encroachment_50pct"
+      conservative: "ote_70_5_fib_or_ob_mean_threshold"
+
+state_machine:
+  states:
+    - id: "S0_IDLE"
+      ttl_candles: null
+    - id: "S1_HTF_LP_ARMED"
+      entry_guard: "in_killzone AND abs(price - lp) <= 0.5 * ATR_HTF(14)"
+      invalidation: "htf_1h_full_body_close_beyond_lp OR exit_killzone"
+    - id: "S2_SWEEP_DETECTED"
+      entry_guard: "sweep_confirmed AND wbr >= 1.5 AND tpr_valid"
+      ttl_ltf_candles: 5
+      invalidation: "ttl_exceeded OR close_beyond_sweep_extreme"
+    - id: "S3_MSS_FVG_CONFIRMED"
+      entry_guard: "displacement_zscore >= 1.5 AND true_mss AND fvg_valid AND in_premium_discount AND rr >= 2.5"
+    - id: "S4_LIMIT_PENDING"
+      entry_guard: "limit_order_placed_at_optimal_entry"
+      ttl_ltf_candles: 12
+      invalidation: "price_reaches_75pct_to_tp_before_fill OR ttl_exceeded OR fvg_violated"
+    - id: "S5_POSITION_ACTIVE"
+      entry_guard: "limit_filled"
+    - id: "S6_RISK_FREE_SCALING"
+      entry_guard: "unrealized_pnl >= +1.5R"
+      action: "move_sl_to_entry_plus_commission"
+    - id: "S7_CLOSED"
+      action: "log_journal_and_check_circuit_breaker"
+
+risk_management:
+  sizing_model: "quarter_kelly_capped_fixed_fractional"
+  position_size_formula: "(equity * risk_adj) / (abs(entry - sl) + avg_spread + 2 * est_slippage)"
+  tiered_risk_pct:
+    tier_a_plus_with_smt: 1.00
+    tier_a_standard: 0.50
+    tier_b_selective: 0.25
+  min_rr_ratio: 2.5
+  take_profit_scaling:
+    breakeven_trigger_r: 1.5
+    tp1: { target: "+2.0R", close_pct: 50 }
+    tp2: { target: "opposing_htf_lp", close_pct: 30 }
+    runner: { target: "5m_swing_trailing_to_4h_dol", close_pct: 20 }
+  circuit_breakers:
+    daily_max_drawdown_pct: 2.0
+    max_consecutive_losses_daily: 2
+    weekly_max_drawdown_pct: 4.5
+    correlation_exposure_cap_rho: 0.75
